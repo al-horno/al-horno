@@ -7,8 +7,8 @@ const URL=Deno.env.get('SUPABASE_URL')!,KEY=Deno.env.get('SUPABASE_SERVICE_ROLE_
 const ORIGIN='https://al-horno.github.io',ADMIN='gamerpixelpulse@gmail.com';
 const db=createClient(URL,KEY,{auth:{persistSession:false,autoRefreshToken:false}});
 const auth=()=>createClient(URL,ANON,{auth:{persistSession:false,autoRefreshToken:false}});
-const headers={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Headers':'authorization, apikey, content-type','Access-Control-Allow-Methods':'GET, POST, PATCH, OPTIONS','Content-Type':'application/json','Cache-Control':'no-store','Vary':'Origin'};
-const result=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers});
+const allowedOrigins=new Set([ORIGIN,'https://al-horno-postres.jtatianaortiz.chatgpt.site']);
+const baseHeaders={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Headers':'authorization, apikey, content-type','Access-Control-Allow-Methods':'GET, POST, PATCH, OPTIONS','Content-Type':'application/json','Cache-Control':'no-store','Vary':'Origin'};
 function bad(message:string,status=400):never{throw Object.assign(new Error(message),{status});}
 function str(v:unknown,max=250,required=true){if(typeof v!=='string'||v.length>max||(required&&!v.trim()))bad('Revisa los campos del formulario');return v.trim();}
 function uuid(v:unknown){const s=str(v,36);if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(s))bad('Identificador inválido');return s;}
@@ -22,8 +22,13 @@ async function catalogRows(){return checked(await db.from('ah_products').select(
 async function publicCatalog(){const rows=await catalogRows();const photos=checked(await db.from('ah_product_images').select('product_id,image_url').limit(500)) as any[];return rows.map(r=>({...r.data,id:r.id,version:r.version,baseImg:r.data.img,img:photos.find(p=>p.product_id===r.id)?.image_url||r.data.img}));}
 const shopRules=(globalThis as any).AlHornoShopRules;
 async function shopSettings(){const r=checked(await db.from('ah_shop_settings').select('data,version').eq('id',true).single()) as any;return {...r.data,opening:shopRules.validateOpening(r.data.opening),version:r.version};}
-Deno.serve(async req=>{if(req.method==='OPTIONS')return new Response(null,{headers});try{
- if(req.headers.get('Origin')&&req.headers.get('Origin')!==ORIGIN)bad('Origen no permitido',403);
+Deno.serve(async req=>{
+ const origin=req.headers.get('Origin');
+ const headers={...baseHeaders,'Access-Control-Allow-Origin':origin&&allowedOrigins.has(origin)?origin:ORIGIN};
+ const result=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers});
+ try{
+ if(origin&&!allowedOrigins.has(origin))bad('Origen no permitido',403);
+ if(req.method==='OPTIONS')return new Response(null,{headers});
  const path=new globalThis.URL(req.url).pathname.split('/al-horno-api')[1]||'/';
  const photoRoute=path.match(/^\/products\/([a-z0-9_-]{1,40})\/image$/);
  // Check administrator permissions before reading the larger image payload.
@@ -111,4 +116,3 @@ Deno.serve(async req=>{if(req.method==='OPTIONS')return new Response(null,{heade
  const match=path.match(/^\/threads\/([a-f0-9-]+)\/messages$/);if(match){const id=uuid(match[1]);const {data:thread,error}=await db.from('ah_threads').select('*').eq('id',id).maybeSingle();if(error)bad('Servicio no disponible',503);if(!thread||(a.role!=='administrator'&&thread.owner_id!==a.id))bad('Conversación no encontrada',404);if(req.method==='GET')return result({messages:checked(await db.from('ah_messages').select('*').eq('thread_id',id).order('created_at').limit(500))});if(req.method==='POST'){await rate('message:'+a.id,60,3600);const saved=await db.from('ah_messages').insert({thread_id:id,sender:a.role==='administrator'?'administrador':'cliente',body:str(b.message,2000)}).select('*').single();return result({message:checked(saved)},201);}}
  return result({error:'Ruta no encontrada'},404);
  }catch(e){const err=e as any;return result({error:err.status?err.message:'Servicio temporalmente no disponible. Intenta nuevamente.'},err.status||500)}});
-

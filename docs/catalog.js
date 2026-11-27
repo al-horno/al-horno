@@ -45,7 +45,7 @@ function updateDetailPrice(){
  $('option-price-note').textContent=q.extrasPending?'Este valor incluye los adicionales con precio. Confirmaremos los demás antes de preparar tu pedido.':'Precio por unidad con tus opciones. Revisa las opciones de entrega en el carrito.';
 }
 function route(){
- const hash=location.hash,isCart=location.pathname.endsWith('/carrito.html');if(hash==='#carrito'&&!isCart){location.replace('./carrito.html');return;}
+ const hash=location.hash,isCart=/\/carrito(?:\.html)?\/?$/.test(location.pathname);if(hash==='#carrito'&&!isCart){location.replace('./carrito.html');return;}
  const id=hash.startsWith('#producto/')?hash.slice(10):null;selected=products.find(p=>p.id===id);
  $('hero').hidden=isCart||!!selected;$('catalogo').hidden=isCart||!!selected;if($('carrito'))$('carrito').hidden=!isCart;$('options').hidden=isCart||!selected;
  if(selected&&!isCart){detail();document.title=selected.name+' · Al Horno'}else document.title=isCart?'Tu carrito · Al Horno':'Al Horno · Postres';
