@@ -11,7 +11,7 @@
  function update(){
   const s=cartSummary(),delivery=s.delivery;
   totals.innerHTML=s.error?'<p class="form-error">'+escapeText(s.error)+'</p>':'<div class="row"><span>Productos y adicionales</span><strong>'+money(s.subtotal)+'</strong></div><div class="row"><span>Entrega</span><strong>'+money(delivery)+'</strong></div>'+(s.pending?'<p class="quote-note">Hay opciones por cotizar; su valor aún no está incluido.</p>':'')+'<div class="row grand"><span>Total '+(s.pending?'base ':'')+'con entrega</span><span>'+money(s.total)+'</span></div>';
-  const wa=document.getElementById('order-whatsapp');if(wa)wa.disabled=!cart.length||!!s.error||!catalogOnline||!!window.AlHornoCheckoutBusy;
+  const wa=document.getElementById('order-whatsapp');if(wa)wa.disabled=!cart.length||!!s.error||!catalogOnline||!!window.AlHornoCheckoutBusy||AlHornoShopRules.orderPolicy(shopSettings.orderPolicy).maintenance;
  }
  const alternative=document.createElement('div');alternative.className='whatsapp-order-option';
  alternative.innerHTML='<p class="order-divider">¿Prefieres conversar primero?</p><button id="order-whatsapp" class="whatsapp-order" type="button" aria-describedby="whatsapp-order-help">Preparar pedido en WhatsApp ↗</button><p id="whatsapp-order-help">Abrimos un mensaje con tu carrito. Tú lo envías y el negocio te confirma por WhatsApp. Esta opción no guarda un pedido en Mis pedidos.</p><p id="whatsapp-order-status" role="alert" class="form-error"></p>';

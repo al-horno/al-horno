@@ -5,9 +5,10 @@ import {stripTypeScriptTypes} from 'node:module';
 const root=new URL('../',import.meta.url).pathname.replace(/^\/(?:([A-Za-z]):)/,'$1:');
 await import('../pages/pricing.js');
 await import('../pages/shop-rules.js');
+await import('../pages/categories.js');
 const shopRules=globalThis.AlHornoShopRules;let settings={data:shopRules.defaults(),version:1},reviewRows=[];
 const pricing=globalThis.AlHornoPricing;
-const original=JSON.parse(fs.readFileSync(root+'supabase/products.json','utf8'));
+const original=JSON.parse(fs.readFileSync(root+'supabase/products.json','utf8')).map(p=>({...p,sizes:[{name:'Original',price:0},{name:'Grande',price:null}],toppings:['Chocolate','Arequipe','Oreo','Fresas','Chispas de chocolate'].map(name=>({name,price:null}))}));
 const sample=pricing.validateProduct({...pricing.defaults(original[0]),price:10000,sizes:[{name:'Original',price:0},{name:'Grande',price:4000}],toppings:[{name:'Chocolate',price:1500},{name:'Fresas',price:null}]});
 assert.equal(pricing.quote(sample,{qty:2,size:'Grande',toppings:['Chocolate']}).lineTotal,31000);
 assert.equal(pricing.quote(sample,{qty:1,size:'Original',toppings:['Fresas']}).extrasPending,true);
@@ -16,7 +17,7 @@ for(const x of [{qty:0,size:'Original',toppings:[]},{qty:1,size:'bad',toppings:[
 for(const patch of [{price:-1},{price:1.5},{price:null},{price:'10000'},{sizes:[{name:'Original',price:500}]},{toppings:[{name:'X',price:0},{name:'x',price:0}]},{img:'javascript:alert(1)'},{available:'true'}])assert.throws(()=>pricing.validateProduct({...sample,...patch}));
 let rows=original.map((p,i)=>({id:p.id,data:pricing.validateProduct(pricing.defaults(p)),version:1,created_at:i})),orderRows=[],imageRows=[],handler,failDatabase=false,uploads=0;
 function query(table){let filters={},mode='select',record,single=false,head=false;
- const q={select(_cols,opt){head=!!opt?.head;return q},eq(k,v){filters[k]=v;return q},limit(){return q},order(){return q},maybeSingle(){single=true;return q},single(){single=true;return q},insert(v){mode='insert';record=v;return q},update(v){mode='update';record=v;return q},upsert(v){mode='upsert';record=v;return q},delete(){mode='delete';return q},then(resolve){
+ const q={select(_cols,opt){head=!!opt?.head;return q},eq(k,v){filters[k]=v;return q},is(k,v){filters[k]=v;return q},limit(){return q},order(){return q},maybeSingle(){single=true;return q},single(){single=true;return q},insert(v){mode='insert';record=v;return q},update(v){mode='update';record=v;return q},upsert(v){mode='upsert';record=v;return q},delete(){mode='delete';return q},then(resolve){
   let data=null,error=null,count=null;
   if(table==='ah_shop_settings'){if(mode==='update'){if(filters.version===settings.version){settings={...settings,...record};data=settings;}else data=null;}else data=settings;}
   else if(table==='ah_reviews'){if(mode==='insert'){if(reviewRows.some(x=>x.owner_id===record.owner_id&&x.product_id===record.product_id))error={code:'23505'};else reviewRows.push({...record,id:crypto.randomUUID()});}else data=reviewRows.filter(x=>x.product_id===filters.product_id).map(({alias,rating,body,id})=>({alias,rating,body,id}));}
@@ -26,13 +27,13 @@ function query(table){let filters={},mode='select',record,single=false,head=fals
   else if(table==='ah_guests')data={owner_id:'guest-id',expires_at:'2099-01-01'};
   else if(failDatabase)error={message:'offline'};
   else if(table==='ah_products'){
-   const matches=r=>Object.entries(filters).every(([k,v])=>r[k]===v);
+   const matches=r=>Object.entries(filters).every(([k,v])=>(k==='data->>deletedAt'?(r.data.deletedAt??null):r[k])===v);
    if(mode==='insert'){record={...record,version:1};rows.push(record);data=record}
    else if(mode==='update'){const i=rows.findIndex(matches);if(i>=0){rows[i]={...rows[i],...record};data=rows[i]}}
-   else if(head)count=rows.length;
+   else if(head)count=rows.filter(matches).length;
    else data=single?rows.find(matches)||null:rows.filter(matches);
   }else if(table==='ah_orders'){
-   const matches=r=>Object.entries(filters).every(([k,v])=>r[k]===v);
+   const matches=r=>Object.entries(filters).every(([k,v])=>(k==='data->>deletedAt'?(r.data.deletedAt??null):r[k])===v);
    if(mode==='insert'){record={...record,id:crypto.randomUUID(),status:'recibido',version:1,created_at:new Date().toISOString()};orderRows.push(record);data=record;}
    else if(mode==='update'){const o=orderRows.find(matches);if(o)data=Object.assign(o,record)}else data=single?orderRows.find(matches)||null:orderRows.filter(matches);
   }else if(table==='ah_product_images'){
@@ -44,7 +45,7 @@ function query(table){let filters={},mode='select',record,single=false,head=fals
 const client={from:query,rpc:async (name,args)=>{if(name==='ah_orders_page'){const list=orderRows.filter(o=>(!args.p_owner||o.owner_id===args.p_owner)&&(!args.p_state||args.p_state===o.status));return {data:{orders:list.slice(0,50),total:list.length,page:1,days:[],pendingToday:0},error:null}}return ({data:name==='ah_bestsellers'?[]:name==='ah_business_stats'?{today:0,pending:0,weekValue:0,monthValue:0}:true,error:null})},storage:{getBucket:async()=>({data:{},error:null}),from:()=>({upload:async()=>{uploads++;return {data:{},error:null}},getPublicUrl:path=>({data:{publicUrl:'https://example.com/'+path}})})},auth:{getUser:async token=>({data:{user:token==='admin'?{id:'admin-id',email:'gamerpixelpulse@gmail.com',email_confirmed_at:'2026-10-09'}:token==='user'?{id:'user-id',email:'other@example.com',email_confirmed_at:'2026-10-09'}:token==='forged'?{id:'user-id',email:'other@example.com',email_confirmed_at:'2026-10-09',user_metadata:{role:'administrator'}}:null},error:null})}};
 const photo=await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(fs.readFileSync(root+'supabase/photo.ts','utf8'))).toString('base64'));
 const api=fs.readFileSync(root+'supabase/api.ts','utf8').replace(/^import .*;\r?\n/gm,'');
-vm.runInNewContext(stripTypeScriptTypes(api),{...photo,AlHornoShopRules:shopRules,AlHornoPricing:pricing,createClient:()=>client,Deno:{env:{get:()=>''},serve:f=>handler=f},URL,Request,Response,crypto,TextEncoder,Uint8Array,console});
+vm.runInNewContext(stripTypeScriptTypes(api),{...photo,structuredClone,AlHornoCategories:globalThis.AlHornoCategories,AlHornoShopRules:shopRules,AlHornoPricing:pricing,createClient:()=>client,Deno:{env:{get:()=>''},serve:f=>handler=f},URL,Request,Response,crypto,TextEncoder,Uint8Array,console});
 async function call(path,token,body,method=body?'POST':'GET'){return handler(new Request('https://test.supabase.co/functions/v1/al-horno-api'+path,{method,headers:{Origin:'https://al-horno.github.io','Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})}));}
 assert.equal((await (await call('/catalog')).json()).products.length,20);
 for(const [token,code] of [[null,401],['guest.token',403],['user',403],['forged',403]]){
@@ -112,8 +113,47 @@ assert.equal((await call('/orders','user',{...scheduledPayload,requestKey:crypto
 assert.match(shopRules.scheduleLabel(scheduledOrder.payload),/Colombia/);
 console.log('PASS scheduled orders: strict dates, Colombia timezone, future-only, stored snapshot, stable retries, legacy ASAP.');
 
+// Deleted/hidden products cannot be ordered or resurrected by stale editors.
+for(const token of ['user','forged','guest.token']){
+ assert.equal((await call('/products',token)).status,403);
+ assert.equal((await call('/products/'+created.id,token,{version:1},'DELETE')).status,403);
+}
+let edited=await call('/products/'+created.id,'admin',{...sample,hidden:true,toppings:[],version:1},'PATCH');assert.equal(edited.status,200);
+assert.equal((await (await call('/catalog')).json()).products.some(p=>p.id===created.id),false);
+const hidden=(await (await call('/products','admin')).json()).products.find(p=>p.id===created.id);
+assert.equal(hidden.hidden,true);assert.deepEqual(hidden.toppings,[]);
+assert.throws(()=>pricing.quote(hidden,{qty:1,size:'Original',toppings:[]}));
+assert.equal((await call('/products/'+created.id,'admin',{version:1},'DELETE')).status,409);
+const orderSnapshots=JSON.stringify(orderRows);
+assert.equal((await call('/products/'+created.id,'admin',{version:2},'DELETE')).status,200);
+assert.equal((await call('/products/'+created.id,'admin',{version:2},'DELETE')).status,200);
+assert.equal((await (await call('/products','admin')).json()).products.some(p=>p.id===created.id),false);
+assert.equal((await call('/products/'+created.id,'admin',{...sample,version:3},'PATCH')).status,409);
+assert.equal(JSON.stringify(orderRows),orderSnapshots);
+assert.ok(rows.find(p=>p.id===created.id).data.deletedAt);
+console.log('PASS: private admin catalog, hidden products, persistent empty toppings, version-safe idempotent deletion, immutable order history.');
+// Category changes are authoritative and versioned; existing order snapshots are untouched.
+const catData=await (await call('/categories','admin')).json();
+assert.equal((await call('/categories','user')).status,403);
+const configured=catData.categories.map(c=>({...c,hidden:c.key==='Waffles',name:c.key==='Waffles'?'Waffles artesanales':c.name}));
+assert.equal((await call('/categories','admin',{categories:configured,version:catData.version},'PATCH')).status,200);
+assert.equal((await (await call('/catalog')).json()).products.some(p=>p.id==='w1'),false);
+assert.equal((await (await call('/products','admin')).json()).products.find(p=>p.id==='w1').cat,'Waffles artesanales');
+assert.equal((await call('/categories','admin',{categories:configured,version:catData.version},'PATCH')).status,409);
+const transfer=configured.map(c=>c.key==='Waffles'?{...c,replacement:'Brownies'}:c);
+assert.equal((await call('/categories','admin',{categories:transfer,version:catData.version+1},'PATCH')).status,200);
+assert.equal((await (await call('/catalog')).json()).products.find(p=>p.id==='w1').cat,'Brownies');
+assert.equal(JSON.stringify(orderRows),orderSnapshots);
+assert.throws(()=>globalThis.AlHornoCategories.validate([{key:'a',name:'A',replacement:'b'},{key:'b',name:'B',replacement:'a'}]));
+assert.throws(()=>pricing.quote({...sample,toppings:[{name:'Chocolate',price:0,active:false}]},{qty:1,size:'Original',toppings:['Chocolate']}));
+assert.throws(()=>pricing.quote({...sample,toppingMin:1},{qty:1,size:'Original',toppings:[]}));
+assert.throws(()=>pricing.quote({...sample,toppingMax:0},{qty:1,size:'Original',toppings:['Chocolate']}));
+assert.deepEqual(pricing.defaults({name:'Sin opciones'}).toppings,[]);
+assert.equal(pricing.defaults({name:'Sin opciones'}).sizes.length,1);
+assert.equal(shopRules.seasonActive({presentation:{theme:'christmas',start:'2026-12-01',end:'2026-12-25'}},Date.parse('2026-12-01T04:59:00Z')),false);
+assert.equal(shopRules.seasonActive({presentation:{theme:'christmas',start:'2026-12-01',end:'2026-12-25'}},Date.parse('2026-12-01T05:00:00Z')),true);
+console.log('PASS: category hide/rename/transfer, CAS conflicts, cycle rejection, topping limits and activation, no invented defaults, seasonal Colombia dates.');
 failDatabase=true;assert.equal((await call('/catalog')).status,503);
 assert.equal((await call('/orders','user',{...payload,requestKey:crypto.randomUUID()})).status,503);
 console.log('PASS: configurable prices, unknown/free extras, malformed inputs, role forgery, admin create/update, version conflicts, new-product photos, public catalog, forged/stale totals, sold-out orders, idempotent retry, owner isolation, historical snapshots, database failures.');
-
 
