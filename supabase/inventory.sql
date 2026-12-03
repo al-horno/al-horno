@@ -19,8 +19,12 @@ begin
  if new.status=old.status then return new; end if;
  if old.status='recibido' and new.status='confirmado' then
   -- A stable lock order prevents deadlocks for overlapping multi-product orders.
-  for item in select x->>'id' as id,sum((x->>'qty')::integer)::integer as qty
-   from jsonb_array_elements(new.payload->'items') x group by x->>'id' order by x->>'id'
+  for item in select id,sum(qty)::integer as qty from (
+   select x->>'id' as id,(x->>'qty')::integer as qty from jsonb_array_elements(new.payload->'items') x
+   union all
+   select c->>'id' as id,(c->>'qty')::integer*(x->>'qty')::integer as qty
+   from jsonb_array_elements(new.payload->'items') x cross join lateral jsonb_array_elements(coalesce(x->'boxContents','[]'::jsonb)) c
+  ) quantities group by id order by id
   loop
    select * into product from public.ah_products where id=item.id for update;
    if not found or product.data->>'deletedAt' is not null or product.data->>'hidden'='true' or product.data->>'available'='false' then

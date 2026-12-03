@@ -3,6 +3,7 @@
  const footer=document.querySelector('footer'),hero=$('hero'),title=hero.querySelector('h1'),intro=title.nextElementSibling;
  const originalTitle=title.innerHTML,originalIntro=intro.textContent;
  const featured=document.createElement('section');featured.className='featured-section';featured.hidden=true;hero.after(featured);
+ const builders=document.createElement('section');builders.className='builder-section';builders.hidden=true;$('catalogo').after(builders);
  const channel=document.createElement('section');channel.id='youtube-channel';channel.className='channel-section';footer.before(channel);
  const maintenance=document.createElement('div');maintenance.className='notice';maintenance.setAttribute('role','status');maintenance.hidden=true;document.querySelector('header').after(maintenance);
  const countdown=document.createElement('p');countdown.className='season-countdown';countdown.hidden=true;hero.querySelector('.hero-note').before(countdown);
@@ -23,6 +24,10 @@
   const isDetail=location.hash.startsWith('#producto/'),isCart=/\/carrito(?:\.html)?\/?$/.test(location.pathname);channel.hidden=channel.hidden||isDetail||isCart;
   const picks=products.filter(p=>p.featured&&p.available);featured.hidden=!picks.length||isDetail||isCart;
   featured.innerHTML=picks.length?'<span class="eyebrow">ELEGIDOS POR AL HORNO</span><h2>Postres destacados</h2><div class="best-strip">'+picks.map(p=>'<a href="#producto/'+escapeText(p.id)+'"><img src="'+escapeText(p.img)+'" alt="" loading="lazy" width="120" height="100"><span>'+escapeText(p.name)+'</span><strong>'+money(p.salePrice??p.price)+'</strong></a>').join('')+'</div>':'';
+  const custom=products.filter(p=>p.available&&p.customization?.length&&!p.giftBox?.enabled),boxes=products.filter(p=>p.available&&p.giftBox?.enabled);
+  builders.hidden=isDetail||isCart||(!custom.length&&!boxes.length);
+  builders.innerHTML=(custom.length?'<div><span class="eyebrow">A TU GUSTO</span><h2>Crea tu propio postre</h2><p>Elige un postre y personaliza sus sabores, rellenos o empaque. Verás el precio antes de agregarlo.</p><label>Tu postre<select id="builder-product">'+custom.map(p=>'<option value="'+escapeText(p.id)+'">'+escapeText(p.name)+'</option>').join('')+'</select></label><a class="btn" id="builder-open" href="#producto/'+escapeText(custom[0].id)+'">Personalizar mi postre →</a></div>':'')+(boxes.length?'<div><span class="eyebrow">PARA REGALAR</span><h2>Arma tu caja de regalo</h2><p>El contenido y los empaques elegidos se suman al precio de la caja. Puedes añadir una dedicatoria y programar la entrega.</p><div class="best-strip">'+boxes.map(p=>'<a href="#producto/'+escapeText(p.id)+'"><img src="'+escapeText(p.img)+'" alt="" width="120" height="100" loading="lazy"><span>'+escapeText(p.name)+'</span><strong>Caja desde '+money(p.salePrice??p.price)+'</strong></a>').join('')+'</div></div>':'');
+  if($('builder-product'))$('builder-product').onchange=e=>{$('builder-open').href='#producto/'+encodeURIComponent(e.target.value)};
  }
  window.addEventListener('ah-catalog-ready',render);window.addEventListener('hashchange',render);if(products.length)render();
 })();
