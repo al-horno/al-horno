@@ -29,4 +29,3 @@ $$;
 revoke all on function public.ah_orders_page(uuid,date,date,text,text,integer) from public,anon,authenticated;
 grant execute on function public.ah_orders_page(uuid,date,date,text,text,integer) to service_role;
 create index if not exists ah_orders_owner_created_id_idx on public.ah_orders(owner_id,created_at desc,id desc);
-

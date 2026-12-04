@@ -17,7 +17,7 @@ window.mountProductEditor=({request,isAdmin})=>{
  const remove=document.createElement('button');remove.type='button';remove.id='product-delete';remove.className='account-link';remove.textContent='Eliminar postre';form.querySelector('.editor-actions').append(remove);
  const msg=s=>{status.textContent=s};
  const boxEditor=window.mountGiftBoxAdmin(form,{changed:()=>dirty=true,isBusy:()=>busy,getProducts:()=>adminProducts,getCurrent:()=>current});
- const customEditor=window.mountCustomizationEditor(form,{changed:()=>dirty=true,isBusy:()=>busy});
+ const customEditor=window.mountCustomizationEditor(form,{request,changed:()=>dirty=true,isBusy:()=>busy});
  function optionRow(group,option,index){const locked=group==='sizes'&&index===0;return `<div class="option-editor-row" data-option-group="${group}"><label>Nombre<input data-option-name value="${escapeText(option.name)}" required maxlength="50" ${locked?'readonly':''}></label><label>Recargo (COP)<input data-option-price type="number" min="0" max="1000000" step="1" inputmode="numeric" placeholder="Por cotizar" value="${option.price??''}" ${locked?'readonly':''}></label>${group==='toppings'?`<label><input type="checkbox" data-option-active ${option.active!==false?'checked':''}> Activo</label>`:''}${locked?'<span class="muted">Incluido</span>':'<button type="button" class="text-button" data-remove-option aria-label="Quitar opción">Quitar</button>'}</div>`;}
  function load(id){
   const p=adminProducts.find(p=>p.id===id);current=p?structuredClone(p):{id:null,name:'',cat:'',desc:'',price:'',available:true,img:'./assets/al-horno-logo.png',sizes:[{name:'Original',price:0}],toppings:[]};

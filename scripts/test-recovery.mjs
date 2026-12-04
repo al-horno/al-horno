@@ -71,4 +71,3 @@ assert.equal(expired.w.location.hash, '');
 assert.equal(expired.w.document.getElementById('recovery-email-form').hidden, false);
 recovery.w.close(); expired.w.close();
 console.log('PASS recovery API and UI: invalid/guest tokens rejected, matching session required, validation, password update, global sign-out, fragment removal, confirmation mismatch and expired-link retry. No real email or password changed.');
-

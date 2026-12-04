@@ -10,4 +10,3 @@ assert.throws(()=>r.validateOpening([{open:'18:00',close:'10:00'},...Array(6).fi
 assert.deepEqual(r.nextStates({status:'preparando',payload:{fulfillment:'pickup'}}),['listo_recoger','cancelado']);
 assert.deepEqual(r.nextStates({status:'entregado',payload:{}}),[]);
 console.log('PASS V2: opening boundaries, Sunday closed, future delivery, pickup transitions and terminal states.');
-

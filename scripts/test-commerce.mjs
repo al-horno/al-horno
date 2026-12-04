@@ -6,7 +6,8 @@ const root=new URL('../',import.meta.url).pathname.replace(/^\/(?:([A-Za-z]):)/,
 await import('../pages/pricing.js');
 await import('../pages/shop-rules.js');
 await import('../pages/categories.js');
-const shopRules=globalThis.AlHornoShopRules;let settings={data:shopRules.defaults(),version:1},reviewRows=[];
+await import('../supabase/marketing-rules.js');
+const shopRules=globalThis.AlHornoShopRules;let settings={data:shopRules.defaults(),version:1},reviewRows=[],couponRows=[];
 const pricing=globalThis.AlHornoPricing;
 const original=JSON.parse(fs.readFileSync(root+'supabase/products.json','utf8')).map(p=>({...p,sizes:[{name:'Original',price:0},{name:'Grande',price:null}],toppings:['Chocolate','Arequipe','Oreo','Fresas','Chispas de chocolate'].map(name=>({name,price:null}))}));
 const sample=pricing.validateProduct({...pricing.defaults(original[0]),price:10000,sizes:[{name:'Original',price:0},{name:'Grande',price:4000}],toppings:[{name:'Chocolate',price:1500},{name:'Fresas',price:null}]});
@@ -16,10 +17,13 @@ assert.equal(pricing.quote({...sample,toppings:[{name:'Chocolate',price:0}]},{qt
 for(const x of [{qty:0,size:'Original',toppings:[]},{qty:1,size:'bad',toppings:[]},{qty:1,size:'Original',toppings:['Chocolate','Chocolate']},{qty:1,size:'Original',toppings:['unknown']}])assert.throws(()=>pricing.quote(sample,x));
 for(const patch of [{price:-1},{price:1.5},{price:null},{price:'10000'},{sizes:[{name:'Original',price:500}]},{toppings:[{name:'X',price:0},{name:'x',price:0}]},{img:'javascript:alert(1)'},{available:'true'}])assert.throws(()=>pricing.validateProduct({...sample,...patch}));
 let rows=original.map((p,i)=>({id:p.id,data:pricing.validateProduct(pricing.defaults(p)),version:1,created_at:i})),orderRows=[],imageRows=[],handler,failDatabase=false,uploads=0;
+const extraTables={ah_experience:[{id:true,version:1,data:{features:{mascot:true,quiz:true,notifications:true,reviews:true},messages:{},products:[],videos:[]}}],ah_campaigns:[{id:'wheel',version:1,data:{}},{id:'advent',version:1,data:{}}],ah_loyalty_settings:[{id:true,enabled:false,cop_per_point:null,birthday_points:0,version:1}],ah_rewards:[],ah_reward_claims:[],ah_points:[],ah_customer_preferences:[],ah_gift_cards:[],ah_gift_movements:[],ah_notice_preferences:[],ah_notices:[],ah_audit:[],ah_campaign_claims:[],ah_inventory_movements:[]};
 function query(table){let filters={},mode='select',record,single=false,head=false;
- const q={select(_cols,opt){head=!!opt?.head;return q},eq(k,v){filters[k]=v;return q},is(k,v){filters[k]=v;return q},limit(){return q},order(){return q},maybeSingle(){single=true;return q},single(){single=true;return q},insert(v){mode='insert';record=v;return q},update(v){mode='update';record=v;return q},upsert(v){mode='upsert';record=v;return q},delete(){mode='delete';return q},then(resolve){
+ const q={select(_cols,opt){head=!!opt?.head;return q},eq(k,v){filters[k]=v;return q},is(k,v){filters[k]=v;return q},range(){return q},limit(){return q},order(){return q},maybeSingle(){single=true;return q},single(){single=true;return q},insert(v){mode='insert';record=v;return q},update(v){mode='update';record=v;return q},upsert(v){mode='upsert';record=v;return q},delete(){mode='delete';return q},then(resolve){
   let data=null,error=null,count=null;
-  if(table==='ah_shop_settings'){if(mode==='update'){if(filters.version===settings.version){settings={...settings,...record};data=settings;}else data=null;}else data=settings;}
+  if(extraTables[table]){const list=extraTables[table],matches=r=>Object.entries(filters).every(([k,v])=>r[k]===v);if(mode==='insert'){record={id:crypto.randomUUID(),version:1,created_at:new Date().toISOString(),...(table==='ah_gift_cards'?{code:'G'+crypto.randomUUID().replaceAll('-','').toUpperCase(),active:true}:{}),...record};list.push(record);data=record;}else if(mode==='update'){const r=list.find(matches);if(r)data=Object.assign(r,record);}else if(mode==='upsert'){let r=list.find(r=>r.owner_id===record.owner_id);if(r)Object.assign(r,record);else list.push(record);data=record;}else data=single?list.find(matches)||null:list.filter(matches);}
+  else if(table==='ah_coupons'){const matches=r=>Object.entries(filters).every(([k,v])=>r[k]===v);if(mode==='insert'){if(couponRows.some(r=>r.code===record.code))error={code:'23505'};else{record={...record,version:1};couponRows.push(record);data=record;}}else if(mode==='update'){const r=couponRows.find(matches);if(r)data=Object.assign(r,record);}else data=single?couponRows.find(matches)||null:couponRows.filter(matches);}
+  else if(table==='ah_shop_settings'){if(mode==='update'){if(filters.version===settings.version){settings={...settings,...record};data=settings;}else data=null;}else data=settings;}
   else if(table==='ah_reviews'){if(mode==='insert'){if(reviewRows.some(x=>x.owner_id===record.owner_id&&x.product_id===record.product_id))error={code:'23505'};else reviewRows.push({...record,id:crypto.randomUUID()});}else data=reviewRows.filter(x=>x.product_id===filters.product_id).map(({alias,rating,body,id})=>({alias,rating,body,id}));}
   else if(table==='ah_threads')data=[];
   else if(table==='ah_profiles')data={username:'test'};
@@ -42,10 +46,10 @@ function query(table){let filters={},mode='select',record,single=false,head=fals
   return Promise.resolve(resolve({data,error,count}));
  }};return q;
 }
-const client={from:query,rpc:async (name,args)=>{if(name==='ah_orders_page'){const list=orderRows.filter(o=>(!args.p_owner||o.owner_id===args.p_owner)&&(!args.p_state||args.p_state===o.status));return {data:{orders:list.slice(0,50),total:list.length,page:1,days:[],pendingToday:0},error:null}}return ({data:name==='ah_bestsellers'?[]:name==='ah_business_stats'?{today:0,pending:0,weekValue:0,monthValue:0}:true,error:null})},storage:{getBucket:async()=>({data:{},error:null}),from:()=>({upload:async()=>{uploads++;return {data:{},error:null}},getPublicUrl:path=>({data:{publicUrl:'https://example.com/'+path}})})},auth:{getUser:async token=>({data:{user:token==='admin'?{id:'admin-id',email:'gamerpixelpulse@gmail.com',email_confirmed_at:'2026-10-09'}:token==='user'?{id:'user-id',email:'other@example.com',email_confirmed_at:'2026-10-09'}:token==='forged'?{id:'user-id',email:'other@example.com',email_confirmed_at:'2026-10-09',user_metadata:{role:'administrator'}}:null},error:null})}};
+const client={from:query,rpc:async (name,args)=>{if(name==='ah_loyalty_account')return {data:{balance:0,history:[],coupons:[]},error:null};if(name==='ah_my_notices')return {data:[],error:null};if(name==='ah_coupon_quote'){const c=couponRows.find(x=>x.code===args.p_code.toUpperCase()&&x.active);if(!c)return {data:null,error:{code:'P0001',message:'Cupón: no disponible'}};const total=args.p_items.reduce((n,x)=>n+x.price*x.qty,0);return {data:{code:c.code,discount:Math.min(total,c.kind==='fixed'?c.amount:Math.floor(total*c.amount/100)),conditions:c.conditions},error:null};}if(name==='ah_orders_page'){const list=orderRows.filter(o=>(!args.p_owner||o.owner_id===args.p_owner)&&(!args.p_state||args.p_state===o.status));return {data:{orders:list.slice(0,50),total:list.length,page:1,days:[],pendingToday:0},error:null}}return ({data:name==='ah_bestsellers'?[]:name==='ah_business_stats'?{today:0,pending:0,weekValue:0,monthValue:0}:true,error:null})},storage:{getBucket:async()=>({data:{},error:null}),from:()=>({upload:async()=>{uploads++;return {data:{},error:null}},getPublicUrl:path=>({data:{publicUrl:'https://example.com/'+path}})})},auth:{getUser:async token=>({data:{user:token==='admin'?{id:'admin-id',email:'gamerpixelpulse@gmail.com',email_confirmed_at:'2026-10-09'}:token==='user'?{id:'user-id',email:'other@example.com',email_confirmed_at:'2026-10-09'}:token==='forged'?{id:'user-id',email:'other@example.com',email_confirmed_at:'2026-10-09',user_metadata:{role:'administrator'}}:null},error:null})}};
 const photo=await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(fs.readFileSync(root+'supabase/photo.ts','utf8'))).toString('base64'));
 const api=fs.readFileSync(root+'supabase/api.ts','utf8').replace(/^import .*;\r?\n/gm,'');
-vm.runInNewContext(stripTypeScriptTypes(api),{...photo,structuredClone,AlHornoCategories:globalThis.AlHornoCategories,AlHornoShopRules:shopRules,AlHornoPricing:pricing,createClient:()=>client,Deno:{env:{get:()=>''},serve:f=>handler=f},URL,Request,Response,crypto,TextEncoder,Uint8Array,console});
+vm.runInNewContext(stripTypeScriptTypes(api),{...photo,structuredClone,AlHornoMarketingRules:globalThis.AlHornoMarketingRules,AlHornoCategories:globalThis.AlHornoCategories,AlHornoShopRules:shopRules,AlHornoPricing:pricing,createClient:()=>client,Deno:{env:{get:()=>''},serve:f=>handler=f},URL,Request,Response,crypto,TextEncoder,Uint8Array,console});
 async function call(path,token,body,method=body?'POST':'GET'){return handler(new Request('https://test.supabase.co/functions/v1/al-horno-api'+path,{method,headers:{Origin:'https://al-horno.github.io','Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})}));}
 assert.equal((await (await call('/catalog')).json()).products.length,20);
 for(const [token,code] of [[null,401],['guest.token',403],['user',403],['forged',403]]){
@@ -176,6 +180,16 @@ assert.equal(giftOrder.payload.items[0].boxContents[0].price,2000);assert.equal(
 assert.equal(pricing.stockQuantities(giftOrder.payload.items).get(giftChild.id),4);
 assert.throws(()=>pricing.quote(giftParent,giftItem,[{...giftChild,giftBox:{enabled:true}}]));
 console.log('PASS: gift capacity, membership, server-priced contents, combined stock, dedication snapshot and nested-box rejection.');
+const couponInput={code:'TEST20',kind:'percent',amount:20,minimum:0,active:true,conditions:'Solo prueba aislada',product_ids:[],categories:[]};
+assert.equal((await call('/coupons','user',couponInput)).status,403);
+assert.equal((await call('/coupons','forged',couponInput)).status,403);
+assert.equal((await call('/coupons','admin',{...couponInput,amount:101})).status,400);
+assert.equal((await call('/coupons','admin',couponInput)).status,201);
+assert.equal((await call('/coupons','admin',couponInput)).status,409);
+assert.equal((await call('/coupons','admin',{...couponInput,version:2},'PATCH')).status,409);
+const preview=await call('/coupon-preview','user',{code:'TEST20',items:[customItem]});assert.equal(preview.status,200);assert.equal((await preview.json()).coupon.discount,4280);
+assert.equal((await call('/coupon-preview','user',{code:'TEST20',items:[{...customItem,expectedPrice:1}]})).status,409);
+console.log('PASS: coupon administration permissions/validation/version conflicts and server-priced preview. SQL separately tested.');
 failDatabase=true;assert.equal((await call('/catalog')).status,503);
 assert.equal((await call('/orders','user',{...payload,requestKey:crypto.randomUUID()})).status,503);
 console.log('PASS: configurable prices, unknown/free extras, malformed inputs, role forgery, admin create/update, version conflicts, new-product photos, public catalog, forged/stale totals, sold-out orders, idempotent retry, owner isolation, historical snapshots, database failures.');

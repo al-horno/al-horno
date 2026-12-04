@@ -9,7 +9,7 @@ function deliveryQuote(){return AlHornoShopRules.delivery(shopSettings,window.ah
 function notify(s){$('toast').textContent=s;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),4500)}
 function save(){try{localStorage.setItem('alHornoPagesCart',JSON.stringify(cart))}catch{}}
 function cartQuote(x){return pricing.quote(products.find(p=>p.id===x.id),x,products)}
-function cartSummary(){let subtotal=0,pending=false,error='';for(const x of cart){try{const q=cartQuote(x);subtotal+=q.lineTotal;pending||=q.extrasPending;}catch(e){error=e.message;}}for(const [id,qty] of pricing.stockQuantities(cart)){const p=products.find(p=>p.id===id);if(p?.stock!=null&&qty>p.stock)error='No hay suficientes unidades de '+p.name+'. Revisa tu carrito.';}let delivery=0;try{delivery=cart.length?deliveryQuote().delivery:0}catch(e){error=e.message}return {subtotal,pending,error,delivery,total:subtotal+delivery};}
+function cartSummary(){let subtotal=0,pending=false,error='';for(const x of cart){try{const q=cartQuote(x);subtotal+=q.lineTotal;pending||=q.extrasPending;}catch(e){error=e.message;}}for(const [id,qty] of pricing.stockQuantities(cart)){const p=products.find(p=>p.id===id);if(p?.stock!=null&&qty>p.stock)error='No hay suficientes unidades de '+p.name+'. Revisa tu carrito.';}let delivery=0;try{delivery=cart.length?deliveryQuote().delivery:0}catch(e){error=e.message}const discount=window.AlHornoCoupons?.current().discount||0;const giftAmount=window.AlHornoGiftCards?.current().amount||0;return {subtotal,pending,error,delivery,discount,giftAmount,total:subtotal+delivery-discount-giftAmount};}
 function catalog(){
  const q=$('search').value.toLocaleLowerCase(),cat=$('category').value;
  const found=products.filter(p=>(!cat||p.cat===cat)&&(window.AlHornoExplore?window.AlHornoExplore.matches(p,q):p.name.toLocaleLowerCase().includes(q))&&(quickFilter==='all'||quickFilter==='best'&&bestsellers.some(x=>x.id===p.id)||quickFilter==='sale'&&p.salePrice!=null||quickFilter==='new'&&p.isNew));
@@ -72,7 +72,7 @@ window.AlHornoCatalog={refresh:refreshCatalog};
 async function verifyCart(){
  const signature=()=>JSON.stringify(cart.map(x=>{const p=products.find(p=>p.id===x.id);return {id:x.id,version:p?.version,...cartQuote(x)}}));
  const before=signature(),oldDelivery=JSON.stringify({version:shopSettings.version,...deliveryQuote()});await refreshCatalog();const after=signature();if(before!==after||oldDelivery!==JSON.stringify({version:shopSettings.version,...deliveryQuote()}))throw Error('El menú cambió. Revisa el total actualizado y vuelve a enviar.');
- const summary=cartSummary();if(summary.error)throw Error(summary.error);if(!cart.length)throw Error('Agrega un postre a tu carrito.');return summary;
+ if(navigator.onLine===false)throw Error('Conéctate a internet para verificar disponibilidad y enviar el pedido.');const summary=cartSummary();if(summary.error)throw Error(summary.error);if(!cart.length)throw Error('Agrega un postre a tu carrito.');return summary;
 }
 window.AlHornoCheckout={verifyCart};
 $('search').oninput=catalog;$('category').onchange=catalog;$('sort').onchange=catalog;$('clear-filters').onclick=()=>{window.AlHornoExplore?.reset();quickFilter='all';$('search').value='';$('category').value='';$('sort').value='menu';catalog();for(const el of document.querySelectorAll('[data-quick]'))el.setAttribute('aria-pressed',String(el.dataset.quick==='all'))};
@@ -86,3 +86,5 @@ refreshCatalog().then(route).catch(()=>{applyCatalog([],false);route();$('produc
 // Refresh only public information; checkout independently verifies current prices.
 setInterval(()=>{if(!document.hidden)refreshCatalog().catch(()=>{});},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!document.querySelector('dialog[open]'))refreshCatalog().catch(()=>{});});
+
+window.addEventListener('ah-detail-ready',()=>{const area=document.getElementById('custom-choices');const show=()=>{area.querySelectorAll('.choice-photo').forEach(x=>x.remove());for(const g of selected?.customization||[]){const select=area.querySelector('[name="choice_'+g.key+'"]');const option=g.options.find(o=>o.name===select?.value);if(option?.image){const image=document.createElement('img');image.src=option.image;image.alt=option.name;image.width=120;image.height=100;image.className='choice-photo';image.style.objectFit='contain';select.after(image);}}};area.onchange=show;show();});

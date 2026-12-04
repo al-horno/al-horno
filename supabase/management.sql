@@ -1,0 +1,5 @@
+alter table public.ah_audit add column if not exists details jsonb not null default '{}';
+create or replace function public.ah_management_stats() returns jsonb language sql security invoker set search_path='' as $$
+select jsonb_build_object('products',(select count(*) from public.ah_products where data->>'deletedAt' is null),'customers',(select count(*) from public.ah_profiles),'lowStock',(select count(*) from public.ah_products where data->>'deletedAt' is null and (data->>'stock')::integer<=5),'coupons',(select count(*) from public.ah_coupons where active and owner_id is null and (ends_at is null or ends_at>now())),'rewards',(select count(*) from public.ah_rewards where active),'pointsIssued',(select coalesce(sum(delta),0) from public.ah_points where delta>0),'campaignClaims',(select count(*) from public.ah_campaign_claims),'giftBalance',(select coalesce(sum(balance),0) from public.ah_gift_cards where active));$$;
+revoke all on function public.ah_management_stats() from public,anon,authenticated;
+grant execute on function public.ah_management_stats() to service_role;

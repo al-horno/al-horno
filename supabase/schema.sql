@@ -79,4 +79,3 @@ end; $$;
 revoke all on function ah_private.ah_new_account() from public,anon,authenticated;
 create trigger ah_auth_account after insert on auth.users for each row execute function ah_private.ah_new_account();
 grant all on public.ah_profiles,public.ah_admins,public.ah_guests,public.ah_orders,public.ah_threads,public.ah_messages,public.ah_rate_limits to service_role;
-

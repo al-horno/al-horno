@@ -20,4 +20,3 @@
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)update()});
  window.AlHornoSchedule={validate(){update();return AlHornoShopRules.schedule(Object.fromEntries(new FormData(form)),Date.now(),shopSettings)}};update();
 })();
-

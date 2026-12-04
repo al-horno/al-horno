@@ -18,7 +18,7 @@
  }
  function options(list,max){
   if(!Array.isArray(list)||list.length>max)fail('Hay demasiadas opciones.');
-  const names=new Set();return list.map(o=>{if(!o||typeof o!=='object')fail('Opción inválida.');const name=text(o.name,50);const key=name.toLocaleLowerCase();if(names.has(key))fail('Los nombres de las opciones no se pueden repetir.');names.add(key);return {name,price:amount(o.price,true),active:o.active!==false}});
+  const names=new Set();return list.map(o=>{if(!o||typeof o!=='object')fail('Opción inválida.');const name=text(o.name,50);const key=name.toLocaleLowerCase();if(names.has(key))fail('Los nombres de las opciones no se pueden repetir.');names.add(key);const image=typeof o.image==='string'?o.image:'';if(image&&(!image.startsWith('https://')||image.length>1000))fail('La imagen de la opción necesita una dirección HTTPS.');return {name,price:amount(o.price,true),active:o.active!==false,...(image?{image}:{})}});
  }
  function validateProduct(p){
   if(!p||typeof p!=='object')fail('Producto inválido.');
