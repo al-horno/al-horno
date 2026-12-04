@@ -6,3 +6,21 @@ html[data-theme=dark]{color-scheme:dark;--ink:#f2e7dd;--muted:#c4b2a5;--line:#51
 .admin-feature-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-bottom:24px}.admin-feature-groups details{border:1px solid var(--line);border-radius:12px;padding:14px}.admin-feature-groups summary{font-weight:700;cursor:pointer;padding:8px}.admin-feature-groups button{display:block;width:100%;text-align:left;margin-top:8px}
 html[data-theme=dark] .hero-note,html[data-theme=dark] .eyebrow,html[data-theme=dark] .hero em{color:#edb494}html[data-theme=dark] header a,html[data-theme=dark] .navlinks a{color:#f2dfcd}
 html[data-theme=dark] .empty,html[data-theme=dark] .notice,html[data-theme=dark] .totals,html[data-theme=dark] .delivery-options,html[data-theme=dark] .schedule-options,html[data-theme=dark] .order-card,html[data-theme=dark] .stats-grid>div{background:#30251f;color:#f2e7dd}html[data-theme=dark] .empty p,html[data-theme=dark] .empty h3{color:#f2e7dd}html[data-theme=dark] .brand-logo{filter:brightness(1.35)}
+/* Readable channel panel in both appearances. */
+.channel-section{background:#f0e5d6;color:#38251c;border:1px solid #ddc7ac}
+.channel-section h2,.channel-section p{color:inherit}
+.channel-section .eyebrow{color:#914226}
+.channel-section .btn{background:#a51d2d;color:#fff}
+html[data-theme=dark] .channel-section{background:#30251f;color:#f6e9da;border-color:#77543e}
+html[data-theme=dark] .channel-section h2,html[data-theme=dark] .channel-section p{color:#f6e9da}
+html[data-theme=dark] .channel-section .eyebrow{color:#efbd8b}
+html[data-theme=dark] .channel-section .btn{background:#a51d2d;color:#fff}
+/* Christmas decorations occupy their own space and never intercept input. */
+.season-decorations header::after{content:"";display:block;height:28px;pointer-events:none;background:radial-gradient(ellipse at 12px 12px,#ffcb63 0 5px,#ffcb6340 6px 9px,transparent 10px),radial-gradient(ellipse at 44px 12px,#dc665b 0 5px,#dc665b40 6px 9px,transparent 10px),radial-gradient(ellipse at 76px 12px,#82bb8d 0 5px,#82bb8d40 6px 9px,transparent 10px),linear-gradient(#294e38 0 3px,transparent 3px);background-size:96px 28px}
+.season-decorations .hero{position:relative;border:2px solid #c7a35a;border-top:6px solid #c7a35a;box-shadow:0 0 0 5px #c7a35a18}
+.season-decorations .hero::after{content:"✦  ●  ✧  ●  ✦";position:absolute;top:10px;right:22px;letter-spacing:12px;font-size:27px;line-height:40px;color:#f8d58a;background:#254d37e8;border:1px solid #e4c17a;border-radius:0 0 24px 24px;padding:0 16px;pointer-events:none;text-shadow:0 0 12px #f5be5b66}
+.season-decorations .hero .eyebrow::before{content:"🎄 ";font-size:20px}
+.season-lights::before{content:"✦  ●  ✧  ●  ✦  ●  ✧  ●  ✦";color:#f8d58a;background:#254d37;border-radius:10px;padding:14px 8px;margin-bottom:22px;letter-spacing:10px;font-size:22px;text-shadow:0 0 10px #eac37380;overflow:hidden;white-space:nowrap}
+.season-snow::after{font-size:30px;top:8px;right:18px;color:#e3b666;opacity:.9}
+html[data-theme=dark] .season-countdown{color:#eac58c}
+@media(max-width:600px){.season-decorations header::after{height:24px}.season-decorations .hero::after{font-size:20px;letter-spacing:8px;padding:0 10px;top:auto;bottom:10px;right:14px}.season-lights::before{font-size:19px;letter-spacing:6px}.channel-section h2{font-size:clamp(26px,6vw,36px)}}
