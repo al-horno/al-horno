@@ -7,7 +7,7 @@ html[data-theme] :is(header,footer,dialog,.card,.cart-products,#checkout,.detail
 html[data-theme] :is(.hero,.hero>div,.business-info,.channel-section,.empty,.notice,.totals,.delivery-options,.schedule-options,.order-card,.confirmation-total,.editor-hint,.auth-message,.auth-tabs,.stats-grid>div,.message,#catalog-status){background:var(--surface-soft);color:var(--ink);border-color:var(--line)}
 html[data-theme] :is(.muted,.crumb,.checkout-help,.hero-note,.hero-hours small,.message small,.filters label,.section-heading p,.card p,footer small,del){color:var(--muted)}
 html[data-theme] :is(.hero p,.channel-section p,.channel-section h2,.empty p,.empty h3,.card .price,.detail label){color:var(--ink)}
-html[data-theme] :is(a,.eyebrow,.hero em,.channel-section .eyebrow,.season-countdown,.quote-note,.text-button){color:var(--link)}
+html[data-theme] :where(a,.eyebrow,.hero em,.channel-section .eyebrow,.season-countdown,.quote-note,.text-button){color:var(--link)}
 html[data-theme] :is(button,.btn){background:var(--action);color:#fff;border-radius:12px;min-height:44px;line-height:1.35;box-shadow:none}
 html[data-theme] :is(button,.btn):hover{background:var(--action-hover);color:#fff;box-shadow:0 5px 16px #0001}
 html[data-theme] :is(.account-link,.auth-guest,.secondary,.text-button,.item [data-step],.card button,.calendar-grid button){background:var(--surface-soft);color:var(--ink);border:1px solid var(--line)}
